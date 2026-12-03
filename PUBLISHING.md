@@ -1,6 +1,6 @@
 # Publishing websites with WebForge
 
-WebForge can publish any generated page to this GitHub Pages repository. Every website is stored at `sites/<slug>/index.html`, keeping it separate from the builder.
+WebForge itself is hosted at `https://yeoldmutantcarp.github.io/WebForge/`. It can publish each generated page as a separate public site under that address. Every website is stored at `sites/<slug>/index.html`, keeping it separate from the builder.
 
 ## First-time setup
 
@@ -17,9 +17,13 @@ The token is held in the publisher window's memory only. It is not stored in Web
 
 Choose a short site address and press **Publish website**. The generated HTML is committed to `sites/<slug>/index.html` on the default branch.
 
-Public URL format:
+The WebForge builder URL is:
 
-`https://mywebforge.mooo.com/sites/<slug>/`
+`https://yeoldmutantcarp.github.io/WebForge/`
+
+Each published site has this URL format:
+
+`https://yeoldmutantcarp.github.io/WebForge/sites/<slug>/`
 
 Publishing to an existing address updates that website after confirmation. Publishing to a different address creates a separate site; it does not delete the older one.
 
