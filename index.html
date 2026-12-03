@@ -1897,7 +1897,48 @@ $('#previewBtn').onclick = ()=>{
 };
 
 
-/* Publish generated HTML to the separate, sandboxed GitHub Pages publisher. */
+/* Publish through the server-side WebForge Publisher. The browser never receives a GitHub token. */
+let webforgeSession = '';
+let webforgePublishFrame = null;
+try { webforgeSession = localStorage.getItem('webforge-session') || ''; } catch(e) {}
+window.addEventListener('message', e=>{
+  if(e.origin !== location.origin || !e.data) return;
+  if(e.data.type === 'webforge:auth-callback' && typeof e.data.session === 'string'){
+    webforgeSession = e.data.session;
+    try { localStorage.setItem('webforge-session', webforgeSession); } catch(err) {}
+    if(webforgePublishFrame && webforgePublishFrame.contentWindow){
+      webforgePublishFrame.contentWindow.postMessage({type:'webforge:auth',session:webforgeSession}, location.origin);
+    }
+    toast('GitHub connected. You can now publish your website.');
+  }
+  if(e.data.type === 'webforge:disconnect' && webforgePublishFrame && e.source === webforgePublishFrame.contentWindow){
+    webforgeSession = '';
+    try { localStorage.removeItem('webforge-session'); } catch(err) {}
+  }
+});
+
+/* GitHub redirects the one-time authorization popup here with a session in the URL fragment.
+   Fragments are not sent to GitHub Pages or server logs. Relay it to the original WebForge tab. */
+(function handleWebForgeAuthCallback(){
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const session = params.get('wf_session');
+  const error = new URLSearchParams(location.search).get('wf_error');
+  if(session){
+    history.replaceState(null, '', location.pathname + location.search);
+    if(window.opener && !window.opener.closed){
+      window.opener.postMessage({type:'webforge:auth-callback',session}, location.origin);
+      window.close();
+    } else {
+      try { localStorage.setItem('webforge-session', session); } catch(e) {}
+      webforgeSession = session;
+    }
+  }
+  if(error){
+    history.replaceState(null, '', location.pathname);
+    toast('GitHub connection: ' + error);
+  }
+})();
+
 $('#publishBtn').onclick = ()=>{
   const defaultSlug = (state.page.title || 'my-website').toLowerCase()
     .normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
@@ -1917,8 +1958,9 @@ $('#publishBtn').onclick = ()=>{
     f.setAttribute('referrerpolicy','no-referrer');
     f.src = 'publisher.html';
     f.style.cssText = 'flex:1;width:100%;min-height:420px;border:0;background:#0b0b10;border-radius:8px';
+    webforgePublishFrame = f;
     const onPublished = e=>{
-      if(e.source !== f.contentWindow || !e.data || e.data.type !== 'webforge:published') return;
+      if(e.origin !== location.origin || e.source !== f.contentWindow || !e.data || e.data.type !== 'webforge:published') return;
       toast('Published: ' + e.data.url);
     };
     removePublishedListener = ()=>window.removeEventListener('message',onPublished);
@@ -1927,12 +1969,14 @@ $('#publishBtn').onclick = ()=>{
       f.contentWindow.postMessage({
         type:'webforge:init',
         html:exportHTML(),
-        slug:defaultSlug
-      },'*');
+        slug:defaultSlug,
+        session:webforgeSession
+      },location.origin);
     },{once:true});
     m.append(bar,f);
   }, ()=>{
     if(removePublishedListener) removePublishedListener();
+    if(webforgePublishFrame) webforgePublishFrame = null;
   });
 };
 $('#copyBtn').onclick = async ()=>{
