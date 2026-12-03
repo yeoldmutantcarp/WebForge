@@ -22,8 +22,9 @@ label{display:block;color:#d8d7e0;font-size:11px;font-weight:650;margin:12px 0 6
 <h2>1. Connect your GitHub account</h2>
 <p>Authorize WebForge securely with GitHub. You will not need to create or paste a personal access token.</p>
 <div id="connected" class="connected hidden"><span class="dot"></span><span id="accountName">GitHub connected</span></div>
-<div class="actions"><button id="connectBtn" class="primary" type="button">Connect GitHub</button><button id="disconnectBtn" class="secondary hidden" type="button">Disconnect</button></div>
-<div class="hint">A GitHub authorization window will open. Approve WebForge Publisher and allow access to the WebForge repository only.</div>
+<div class="actions"><button id="connectBtn" class="primary" type="button" disabled>Connect GitHub</button><button id="disconnectBtn" class="secondary hidden" type="button">Disconnect</button></div>
+<div id="serverStatus" class="hint" role="status" aria-live="polite">Checking the publisher service…</div>
+<div class="hint>A GitHub authorization window will open. Approve WebForge Publisher and allow access to the WebForge repository only.</div>
 </section>
 <section id="publishCard" class="card hidden">
 <h2>2. Choose your website address</h2><p>Publishing again to the same address updates that website. It does not replace the WebForge builder.</p>
@@ -43,6 +44,7 @@ var $=function(id){return document.getElementById(id)};
 var connected=$("connected"),connectBtn=$("connectBtn"),disconnectBtn=$("disconnectBtn"),publishCard=$("publishCard"),publishBtn=$("publishBtn"),slugInput=$("slug"),statusBox=$("status");
 function status(message,kind,url){statusBox.className="status show "+(kind||"info");statusBox.textContent=message;if(url){var link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open published website ↗";statusBox.appendChild(link)}}
 function setBusy(value,label){busy=value;connectBtn.disabled=value;publishBtn.disabled=value||!session; $("refreshBtn").disabled=value;publishBtn.textContent=label||"Publish website"}
+async function checkPublisher(){var serverStatus=$("serverStatus");try{var health=await api("/health");if(!health.ok)throw new Error("Publisher health check failed.");if(!health.configured){connectBtn.disabled=true;serverStatus.textContent="Publisher is online, but the one-time GitHub App setup is incomplete. Missing settings: "+(health.missing||[]).join(", ")+". ";var link=document.createElement("a");link.href="GITHUB-APP-SETUP.md";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open setup instructions";serverStatus.appendChild(link)}else{connectBtn.disabled=false;serverStatus.textContent="Publisher is online and configured. Connect GitHub to publish."}}catch(error){connectBtn.disabled=true;serverStatus.textContent="Cannot reach the publisher service: "+friendly(error)}}
 function setSession(value){session=typeof value==="string"?value:"";if(session){$("accountName").textContent="Connected as "+OWNER;connected.classList.remove("hidden");connectBtn.classList.add("hidden");disconnectBtn.classList.remove("hidden");publishCard.classList.remove("hidden");publishBtn.disabled=false;status("GitHub is connected. Your website is ready to publish.","ok")}else{connected.classList.add("hidden");connectBtn.classList.remove("hidden");disconnectBtn.classList.add("hidden");publishCard.classList.add("hidden");publishBtn.disabled=true}}
 function slugify(v){return String(v||"").toLowerCase().trim().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"")}
 function siteUrl(slug){return ROOT+"/"+slug+"/"}
@@ -64,8 +66,11 @@ window.addEventListener("message",function(event){
     // The OAuth popup was opened by this iframe; relay its session to the top-level builder.
     setSession(data.session);
     window.parent.postMessage({type:"webforge:auth-callback",session:data.session},BUILDER_ORIGIN);
+  }else if(data.type==="webforge:auth-error"){
+    status(data.message||"GitHub authorization did not complete.","error");
   }
 });
+checkPublisher();
 })();
 </script>
 </body>
