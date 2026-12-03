@@ -1,30 +1,21 @@
-# Publishing websites with WebForge
+# WebForge publishing
 
-WebForge itself is hosted at `https://yeoldmutantcarp.github.io/WebForge/`. It can publish each generated page as a separate public site under that address. Every website is stored in its own root folder as `<slug>/index.html`, keeping it separate from the builder.
+WebForge publishes websites directly to GitHub Pages through a private Railway backend. There is no personal-access-token field in the builder.
 
-## First-time setup
+- Builder: https://yeoldmutantcarp.github.io/WebForge/
+- Publisher API: https://webforge-publisher-api-production.up.railway.app/
+- Published sites: https://yeoldmutantcarp.github.io/WebForge/<site-name>/
 
-1. In WebForge, choose **Publish**.
-2. Open GitHub token settings and create a **fine-grained personal access token**.
-3. Select resource owner `yeoldmutantcarp`.
-4. Choose **Only select repositories** and select `WebForge`.
-5. Set the repository permission **Contents** to **Read and write**. Keep other permissions at their defaults.
-6. Paste the token into the isolated publishing window and select **Connect GitHub**.
+## One-time administrator setup
 
-The token is held in the publisher window's memory only. It is not stored in WebForge local storage, included in your published page, or sent to any service other than `api.github.com`. Disconnecting or closing the window clears it.
+The GitHub App must be created by the owner of the GitHub account. Follow [GITHUB-APP-SETUP.md](GITHUB-APP-SETUP.md) to create it, install it on the WebForge repository only, and add its private settings to Railway.
 
-## Publishing
+Once the App is configured, the owner chooses **Publish → Connect GitHub** and completes GitHub's authorization flow. The browser keeps only a signed, expiring WebForge publisher session; the App private key and GitHub API credentials stay on Railway.
 
-Choose the site name you want in the URL and press **Publish website**. For example, choosing `portfolio` publishes to `https://yeoldmutantcarp.github.io/WebForge/portfolio/`. The generated HTML is committed to `<slug>/index.html` on the default branch.
+## Publishing a site
 
-The WebForge builder URL is:
+Choose a short site name using lowercase letters, numbers and hyphens, then select **Publish website**. The publisher creates or updates the `<site-name>/index.html` file on the `main` branch. For example, the name `my-site` publishes to:
 
-`https://yeoldmutantcarp.github.io/WebForge/`
+https://yeoldmutantcarp.github.io/WebForge/my-site/
 
-Each published site has this URL format:
-
-`https://yeoldmutantcarp.github.io/WebForge/<slug>/`
-
-Publishing to an existing address updates that website after confirmation. Publishing to a different address creates a separate site; it does not delete the older one.
-
-All published websites are public. Do not publish passwords, private information, or content you do not have permission to share.
+Published pages are public. Never place passwords, API keys, private information, or content you do not have permission to share in a published site.
