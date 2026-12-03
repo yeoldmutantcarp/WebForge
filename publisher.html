@@ -54,7 +54,18 @@ disconnectBtn.addEventListener("click",function(){setSession("");window.parent.p
 slugInput.addEventListener("input",updateUrl);
 $("refreshBtn").addEventListener("click",async function(){if(!session||busy)return;setBusy(true);try{var result=await api("/health");if(!result.ok)throw new Error("Publisher is not responding.");status("Connection is active. You can publish your website.","ok")}catch(error){status(friendly(error),"error")}finally{setBusy(false)}});
 publishBtn.addEventListener("click",async function(){if(!session||busy)return;var slug=slugify(slugInput.value);if(!slug||slug.length>48||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)){status("Use 1–48 lowercase letters or numbers, with single hyphens between words.","error");return}if(!pageHtml||!pageHtml.trim()){status("WebForge did not provide the page HTML. Close this screen and open Publish again.","error");return}if(new TextEncoder().encode(pageHtml).length>850000){status("This page is too large to publish. Reduce its size and try again.","error");return}setBusy(true,"Publishing…");status("Publishing your website to GitHub Pages…","info");try{var result=await api("/publish",{method:"POST",body:{name:slug,html:pageHtml}});status("Your website has been published successfully. GitHub Pages is rebuilding it now.", "ok", result.url);window.parent.postMessage({type:"webforge:published",slug:result.name,url:result.url,commit:result.commit},BUILDER_ORIGIN)}catch(error){status(friendly(error),"error")}finally{setBusy(false)}});
-window.addEventListener("message",function(event){if(event.source!==window.parent||event.origin!==BUILDER_ORIGIN)return;var data=event.data||{};if(data.type==="webforge:init"){pageHtml=typeof data.html==="string"?data.html:"";slugInput.value=slugify(data.slug||"my-website");updateUrl();if(data.session)setSession(data.session);if(!pageHtml)status("No website content arrived. Close this screen and open Publish again.","error")}if(data.type==="webforge:auth"&&typeof data.session==="string")setSession(data.session)});
+window.addEventListener("message",function(event){
+  if(event.origin!==BUILDER_ORIGIN)return;
+  var data=event.data||{};
+  if(event.source===window.parent){
+    if(data.type==="webforge:init"){pageHtml=typeof data.html==="string"?data.html:"";slugInput.value=slugify(data.slug||"my-website");updateUrl();if(data.session)setSession(data.session);if(!pageHtml)status("No website content arrived. Close this screen and open Publish again.","error")}
+    if(data.type==="webforge:auth"&&typeof data.session==="string")setSession(data.session);
+  }else if(data.type==="webforge:auth-callback"&&typeof data.session==="string"){
+    // The OAuth popup was opened by this iframe; relay its session to the top-level builder.
+    setSession(data.session);
+    window.parent.postMessage({type:"webforge:auth-callback",session:data.session},BUILDER_ORIGIN);
+  }
+});
 })();
 </script>
 </body>
