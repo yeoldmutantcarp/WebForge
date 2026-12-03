@@ -66,6 +66,8 @@ body{
 .btn-primary{background:#ededef;border-color:#ededef;color:#0a0a0c;font-weight:550}
 .btn-primary:hover{background:#fff;border-color:#fff;color:#0a0a0c}
 .btn-primary:active{background:#d8d8da;border-color:#d8d8da}
+.btn-publish{background:rgba(124,92,255,.16);border-color:rgba(124,92,255,.4);color:#c9baff}
+.btn-publish:hover{background:rgba(124,92,255,.25);border-color:rgba(151,126,255,.7);color:#fff}
 
 .btn-icon{width:30px;padding:0}
 .btn-danger:hover{background:var(--danger-bg);border-color:var(--danger-border);color:#f87171}
@@ -244,6 +246,10 @@ aside::-webkit-scrollbar-thumb:hover{background:#3a3a40}
     <button class="btn" id="previewBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
       Preview
+    </button>
+    <button class="btn btn-publish" id="publishBtn" title="Publish this website online">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/></svg>
+      Publish
     </button>
     <button class="btn" id="copyBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
@@ -1890,6 +1896,45 @@ $('#previewBtn').onclick = ()=>{
   });
 };
 
+
+/* Publish generated HTML to the separate, sandboxed GitHub Pages publisher. */
+$('#publishBtn').onclick = ()=>{
+  const defaultSlug = (state.page.title || 'my-website').toLowerCase()
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48) || 'my-website';
+  let removePublishedListener = null;
+  openModal('wide', (m, close)=>{
+    const bar = mkEl('div','modal-actions');
+    bar.style.cssText = 'margin-bottom:10px;justify-content:space-between;align-items:center';
+    const note = mkEl('span','','Publish to GitHub Pages');
+    note.style.cssText = 'color:var(--text-muted);font-size:12px;margin-right:auto';
+    const x = mkEl('button','btn btn-primary','Close');
+    x.onclick = close;
+    bar.append(note,x);
+    const f = document.createElement('iframe');
+    f.title = 'Secure WebForge publishing';
+    f.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox');
+    f.setAttribute('referrerpolicy','no-referrer');
+    f.src = 'publisher.html';
+    f.style.cssText = 'flex:1;width:100%;min-height:420px;border:0;background:#0b0b10;border-radius:8px';
+    const onPublished = e=>{
+      if(e.source !== f.contentWindow || !e.data || e.data.type !== 'webforge:published') return;
+      toast('Published: ' + e.data.url);
+    };
+    removePublishedListener = ()=>window.removeEventListener('message',onPublished);
+    window.addEventListener('message',onPublished);
+    f.addEventListener('load',()=>{
+      f.contentWindow.postMessage({
+        type:'webforge:init',
+        html:exportHTML(),
+        slug:defaultSlug
+      },'*');
+    },{once:true});
+    m.append(bar,f);
+  }, ()=>{
+    if(removePublishedListener) removePublishedListener();
+  });
+};
 $('#copyBtn').onclick = async ()=>{
   if(await copyText(exportHTML())) toast('HTML copied to clipboard');
   else showExport();
