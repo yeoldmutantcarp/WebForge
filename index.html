@@ -1900,8 +1900,9 @@ $('#previewBtn').onclick = ()=>{
 /* Publish generated HTML to the separate, sandboxed GitHub Pages publisher. */
 $('#publishBtn').onclick = ()=>{
   const defaultSlug = (state.page.title || 'my-website').toLowerCase()
-    .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
     .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48) || 'my-website';
+  let removePublishedListener = null;
   openModal('wide', (m, close)=>{
     const bar = mkEl('div','modal-actions');
     bar.style.cssText = 'margin-bottom:10px;justify-content:space-between;align-items:center';
@@ -1916,25 +1917,24 @@ $('#publishBtn').onclick = ()=>{
     f.setAttribute('referrerpolicy','no-referrer');
     f.src = 'publisher.html';
     f.style.cssText = 'flex:1;width:100%;min-height:420px;border:0;background:#0b0b10;border-radius:8px';
-    f.addEventListener('load',()=>{
-      f.contentWindow.postMessage({
-        type:'webforge:init',
-        html:exportHTML(),
-        slug:defaultSlug,
-        currentSlug:defaultSlug
-      },'*');
-    },{once:true});
     const onPublished = e=>{
       if(e.source !== f.contentWindow || !e.data || e.data.type !== 'webforge:published') return;
       toast('Published: ' + e.data.url);
     };
+    removePublishedListener = ()=>window.removeEventListener('message',onPublished);
     window.addEventListener('message',onPublished);
+    f.addEventListener('load',()=>{
+      f.contentWindow.postMessage({
+        type:'webforge:init',
+        html:exportHTML(),
+        slug:defaultSlug
+      },'*');
+    },{once:true});
     m.append(bar,f);
-    /* Keep the message listener scoped to this publisher window. */
-    const previousClose = close;
-  }, ()=>{});
+  }, ()=>{
+    if(removePublishedListener) removePublishedListener();
+  });
 };
-
 $('#copyBtn').onclick = async ()=>{
   if(await copyText(exportHTML())) toast('HTML copied to clipboard');
   else showExport();
