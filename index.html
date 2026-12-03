@@ -1935,7 +1935,12 @@ window.addEventListener('message', e=>{
   }
   if(error){
     history.replaceState(null, '', location.pathname);
-    toast('GitHub connection: ' + error);
+    if(window.opener && !window.opener.closed){
+      window.opener.postMessage({type:'webforge:auth-error',message:error}, location.origin);
+      window.close();
+    }else{
+      toast('GitHub connection: ' + error);
+    }
   }
 })();
 
@@ -1954,7 +1959,7 @@ $('#publishBtn').onclick = ()=>{
     bar.append(note,x);
     const f = document.createElement('iframe');
     f.title = 'Secure WebForge publishing';
-    f.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox');
+    /* Trusted first-party publisher UI. It must share the builder origin so messages work. */
     f.setAttribute('referrerpolicy','no-referrer');
     f.src = 'publisher.html';
     f.style.cssText = 'flex:1;width:100%;min-height:420px;border:0;background:#0b0b10;border-radius:8px';
